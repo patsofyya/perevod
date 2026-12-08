@@ -1,1 +1,27 @@
-# perevod
+# Перевод: подготовка к двум экзаменам
+
+Одностраничный сайт на чистых HTML/CSS/JS, без сборки. Работает на GitHub Pages.
+
+- Экзамен 1: английский → русский, 15 декабря 2026.
+- Экзамен 2: русский → английский, 22 декабря 2026.
+
+## Файлы
+
+- `index.html`, `css/style.css`, `js/app.js`: сайт.
+- `data/texts.js`: тексты и отрывки (генерируется скриптом, руками не править).
+- `img/decor/`: наклейки (оригиналы `.jpg` и вырезанные `.webp`), `img/icons/`: иконки для телефона.
+- `tools/build_texts.py`: сборка `data/texts.js` из .docx; `tools/report.txt`: отчёт последней сборки.
+- `tools/cutout.py`: вырезает фон у картинок-наклеек.
+
+## Как обновить тексты
+
+1. Положить подборки в `src/` (имя содержит `Texts`), разборы `textes_N-M` в `src/razbory/`.
+2. `python3 tools/build_texts.py` (нужен pandoc).
+
+## Проверка плана на другую дату
+
+Добавь к адресу `?today=2026-12-14`.
+
+## Как включить GitHub Pages
+
+Settings → Pages → Build and deployment → Source: «Deploy from a branch», Branch: `main`, папка `/ (root)` → Save.

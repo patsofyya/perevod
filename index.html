@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Перевод: подготовка к экзаменам</title>
+  <meta name="description" content="Подготовка к экзаменам по переводу общественно-политических текстов: EN → RU 15 декабря, RU → EN 22 декабря">
+  <meta name="theme-color" content="#F5F8FD">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Перевод">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="img/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="img/icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/home"><img src="img/decor/star-glitter.webp" alt=""><span>Перевод<em>· экзамены</em></span></a>
+    <nav class="top-nav">
+      <a class="nav-link" href="#/album"><img src="img/decor/heart.webp" alt=""><span>Мой альбом</span></a>
+      <button class="nav-link" data-act="menu" title="Перенос, экспорт, сброс"><span class="dots3">⋯</span><span>Прогресс</span></button>
+    </nav>
+  </header>
+  <main id="app" class="container"></main>
+  <footer class="keys-hint" id="keysHint"></footer>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-back" data-close></div>
+    <div class="modal-box" id="modalBox"></div>
+  </div>
+  <div id="tooltip" class="tooltip hidden"></div>
+  <div id="toasts" class="toasts"></div>
+
+  <script src="data/texts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
