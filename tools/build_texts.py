@@ -12,6 +12,8 @@
 """
 import glob, json, os, re, subprocess, sys
 from difflib import SequenceMatcher
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import attest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'src')
@@ -271,24 +273,70 @@ def main():
     for t in texts:
         r = t.get('raz')
         t['titleTranslation'] = r['titleTranslation'] if r else None
-        t['vocabulary'] = r['vocab'] if r else []
+        t['vocabulary'] = []
         t['hasReference'] = bool(r and any(p['r'] for p in r['pairs']))
         if t['hasReference']:
             # берём абзацы разбора (у них есть перевод); подзаголовки по подборке
             heads = {norm_title(p['o']) for p in t['paras'] if p['h']}
             t['paras'] = [{'o': p['o'], 'r': p['r'], 'h': norm_title(p['o']) in heads} for p in r['pairs']]
 
+    # слова из аттестации
+    att_rep = []
+    for t in texts: t['vocabulary'] = []
+    # каждое слово кладём в тот текст, где оно нашлось; заголовок в списке подсказывает, но в списке бывают ошибки
+    lang_of = lambda t: 'en' if t['exam'] == 'en-ru' else 'ru'
+    sents = {id(t): [t['title']] + [s for p in t['paras'] for s in split_sentences(p['o'])] for t in texts}
+    def add(t, it, keys=None, strict=False):
+        lang = lang_of(t)
+        term, tr = (it['en'], it['ru']) if lang == 'en' else (it['ru'], it['en'])
+        if any(x['term'] == term for x in t['vocabulary']): return
+        t['vocabulary'].append({'term': term, 'translation': tr, 'keys': keys or attest.phrase_keys(term, lang), 'strict': strict})
+    def single(t, it):
+        # в своём тексте фраза не нашлась целиком: подсвечиваем самое длинное её слово, если оно там есть
+        lang = lang_of(t)
+        ks = sorted({k for v in attest.phrase_keys(it['en'] if lang == 'en' else it['ru'], lang) for k in v if len(k) >= 5}, key=len, reverse=True)
+        return next(([[k]] for k in ks if 1 <= attest.count_in(sents[id(t)], k, lang) <= 2), None)
+    lost, partial, moved, att_total = [], [], 0, 0
+    for g in attest.parse(SRC):
+        named = next((t for t in texts if g['title'] and same_title(t['title'], g['title'])), None)
+        if g['title'] and not named: att_rep.append(f"  в списке есть «{g['title']}», в подборках такого текста нет")
+        for it in g['items']:
+            att_total += 1
+            keys = lambda t: attest.phrase_keys(it['en'] if lang_of(t) == 'en' else it['ru'], lang_of(t))
+            hits = [t for t in texts if attest.found_in(sents[id(t)], keys(t), lang_of(t), False)]
+            if named and attest.found_in(sents[id(named)], keys(named), lang_of(named)): add(named, it)
+            elif hits:
+                for t in hits[:3]: add(t, it, strict=True)
+                if named: moved += 1
+            elif named and single(named, it):
+                add(named, it, single(named, it)); partial.append(it['en'])
+            else: lost.append(it['en'] + (f" ({named['title'][:40]})" if named else ''))
+    att_rep.insert(0, f"  всего слов в списке {att_total}; не нашлось ни в одном тексте {len(lost)}; лежали не под тем заголовком {moved}")
+    att_rep.append(f'  подсвечено одним словом ({len(partial)}): ' + ' | '.join(partial))
+    att_rep.append('  не нашлись: ' + ' | '.join(lost))
+
     # отрывки
     out_texts, excerpts = [], []
     for k, t in enumerate(texts):
         tid = f"{'e' if t['exam'] == 'en-ru' else 'r'}{k + 1:02d}"
         t['id'] = tid
-        exs = [{'id': f'{tid}-0', 'textId': tid, 'exam': t['exam'], 'order': 0, 'isTitle': True,
-                'sentencePairs': [{'o': t['title'], 'r': t['titleTranslation'], 'p': 0, 'h': False}], 'wordCount': words(t['title'])}]
-        for i, ch in enumerate(chunk(units_of(t['paras']))):
+        voc = t['vocabulary']
+        def sp_of(u):
+            d = {'o': u['o'], 'r': u['r'], 'p': u['p'], 'h': u['h']}
+            if voc:
+                v = attest.mark(u['o'], voc, 'en' if t['exam'] == 'en-ru' else 'ru')
+                for x in v: hit.add(x[2])
+                if v: d['v'] = v
+            return d
+        hit = set()
+        # заголовок идёт первым абзацем первого отрывка (p = -1)
+        head = {'o': t['title'], 'r': t['titleTranslation'], 'h': True}
+        exs = []
+        for i, ch in enumerate(chunk(units_of([head] + t['paras']))):
             exs.append({'id': f'{tid}-{i + 1}', 'textId': tid, 'exam': t['exam'], 'order': i + 1,
-                        'sentencePairs': [{'o': u['o'], 'r': u['r'], 'p': u['p'], 'h': u['h']} for u in ch],
+                        'sentencePairs': [{**sp_of(u), 'p': u['p'] - 1} for u in ch],
                         'wordCount': sum(u['w'] for u in ch)})
+        for x in voc: x.pop('keys', None); x.pop('strict', None)
         excerpts += exs
         out_texts.append({'id': tid, 'title': t['title'], 'titleTranslation': t['titleTranslation'], 'source': t['source'], 'date': t['date'],
                           'exam': t['exam'], 'collection': t['collection'], 'num': t['num'], 'hasReference': t['hasReference'],
@@ -307,11 +355,12 @@ def main():
     for ex in ('en-ru', 'ru-en'):
         ts = [t for t in out_texts if t['exam'] == ex]
         es = [e for e in excerpts if e['exam'] == ex]
-        body = [e for e in es if not e.get('isTitle')]
+        body = es
         out_of = [e for e in body if not LO <= e['wordCount'] <= HI]
         report.insert(0, f"{'EN → RU' if ex == 'en-ru' else 'RU → EN'}: текстов {len(ts)} (с эталоном {sum(t['hasReference'] for t in ts)}, без {sum(not t['hasReference'] for t in ts)}), "
-                         f"отрывков {len(es)} (из них заголовков {len(es) - len(body)}), слов {sum(e['wordCount'] for e in body)}; "
+                         f"отрывков {len(es)} слов {sum(e['wordCount'] for e in body)}; "
                          f"отрывков вне 80–115 слов: {len(out_of)}" + (f" ({', '.join(str(e['wordCount']) for e in out_of)})" if out_of else ''))
+    report.append('Слова аттестации:'); report += att_rep
     report.append('Объединены дубли: ' + ('; '.join(merged) if merged else 'нет'))
     report.append(f'Файлов разборов: {len(glob.glob(os.path.join(SRC, "razbory", "*.docx")))}')
     no_ref = [t for t in out_texts if not t['hasReference']]

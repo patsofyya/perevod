@@ -52,19 +52,13 @@
   TEXTS.forEach(t => {
     t.ex = t.excerpts.map(id => EBY.get(id));
     const paras = [];
-    t.ex.filter(e => !e.isTitle).forEach(e => e.paras.forEach(p => { const last = paras[paras.length - 1]; if (last && last.p === p.p && last.e !== e.id) { last.o += ' ' + p.s.map(x => x.o).join(' '); last.r += ' ' + p.s.map(x => x.r || '').join(' '); } else paras.push({ p: p.p, e: e.id, h: p.h, o: p.s.map(x => x.o).join(' '), r: p.s.map(x => x.r || '').join(' ') }); }));
+    // p = -1: заголовок, он стоит первым абзацем первого отрывка
+    t.ex.forEach(e => e.paras.forEach(p => { if (p.p < 0) return; const last = paras[paras.length - 1]; if (last && last.p === p.p) { last.s.push(...p.s); last.r += ' ' + p.s.map(x => x.r || '').join(' '); } else paras.push({ p: p.p, h: p.h, s: p.s.slice(), r: p.s.map(x => x.r || '').join(' ') }); }));
     t.paragraphs = paras;
   });
   const examExcerpts = ex => EXCERPTS.filter(e => e.exam === ex);
   const examTexts = ex => TEXTS.filter(t => t.exam === ex);
 
-  // лексика: каждая запись приводится к паре en/ru; используется в обе стороны
-  const LEX = [];
-  TEXTS.forEach(t => (t.vocabulary || []).forEach((v, i) => {
-    const en = t.exam === 'en-ru' ? v.term : v.translation;
-    const ru = t.exam === 'en-ru' ? v.translation : v.term;
-    LEX.push({ key: `${t.id}:${i}`, textId: t.id, en, ru, note: v.note || '' });
-  }));
 
   /* ================= состояние ================= */
   const KEY = 'perevod-progress-v1';
@@ -204,11 +198,10 @@
     stopTimers();
     if (r.v === 'excerpt' && !EBY.has(r.a)) r.v = 'home';
     if (r.v === 'text' && !TBY.has(r.a)) r.v = 'home';
-    if ((r.v === 'exam' || r.v === 'lex' || r.v === 'eight') && !EXAMS[r.a]) r.v = 'home';
+    if ((r.v === 'exam' || r.v === 'eight') && !EXAMS[r.a]) r.v = 'home';
     if (r.v !== 'excerpt' && SS && !SS.done) { /* сессия на паузе: продолжится с «Начать занятие» */ }
     R = r;
     if (r.v === 'excerpt' && (!XV || XV.id !== r.a)) XV = newXV(r.a);
-    if (r.v === 'lex' && (!LX || LX.dir !== r.a)) LX = newLX(r.a);
     render();
     window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
   }
@@ -222,7 +215,6 @@
     if (R.v === 'exam') app.innerHTML = examHTML(R.a);
     else if (R.v === 'text') app.innerHTML = textHTML(R.a);
     else if (R.v === 'excerpt') app.innerHTML = excerptHTML();
-    else if (R.v === 'lex') app.innerHTML = lexHTML();
     else if (R.v === 'eight') app.innerHTML = eightHTML(R.a);
     else if (R.v === 'album') app.innerHTML = albumHTML();
     else app.innerHTML = homeHTML();
@@ -242,7 +234,6 @@
   function keysHint() {
     const k = (key, t) => `<span><kbd>${key}</kbd> ${t}</span>`;
     if (R.v === 'excerpt') return XV && XV.checked ? [k('1', 'хорошо'), k('2', 'частично'), k('3', 'плохо'), k('Esc', 'назад')].join('') : [k('Ctrl + Enter', 'сверить'), k('Esc', 'назад')].join('');
-    if (R.v === 'lex') return [k('Пробел', 'перевернуть'), k('1', 'знаю'), k('2', 'не знаю')].join('');
     if (R.v === 'eight') return k('Enter', 'встряхнуть шар');
     if (R.v === 'home' || R.v === 'exam') return k('Enter', 'начать занятие');
     return '';
@@ -344,7 +335,7 @@
   /* ================= экран экзамена ================= */
   function examHTML(ex) {
     const E = EXAMS[ex], p = plan(), b = p.byExam(ex), pr = examProgress(ex), dl = daysLeft(ex);
-    const lexN = LEX.length;
+    const attN = examTexts(ex).reduce((n, t) => n + (t.vocabulary || []).length, 0);
     const favs = st.fav.ex.filter(id => EBY.get(id) && EBY.get(id).exam === ex);
     const phrases = st.fav.phrases.filter(f => EBY.get(f.id) && EBY.get(f.id).exam === ex);
     return `<section class="exam-page ${E.cls}">
@@ -360,15 +351,15 @@
         <div class="btn-row">
           <button class="btn btn-primary shine" data-act="start" data-exam="${ex}">Начать занятие</button>
           <button class="btn btn-soft" data-nav="eight" data-a="${ex}"><img src="${IMG('8ball')}" alt="">Как на экзамене</button>
-          <button class="btn btn-soft" data-nav="lex" data-a="${ex}">Лексика${lexN ? ` · ${lexN}` : ''}</button>
         </div>
       </div>
       <h2 class="sec-title">Тексты <span class="muted">${examTexts(ex).length}</span></h2>
+      ${attN ? `<p class="muted small att-note"><span class="vh">Подчёркнуты</span> слова из аттестации по лексике (${attN}): наведи или нажми, чтобы увидеть перевод.</p>` : ''}
       <div class="text-list">${examTexts(ex).map(t => `<button class="card text-row" data-nav="text" data-a="${t.id}">
         <div class="tr-main"><b>${esc(t.title)}</b><span class="muted small">${esc([t.source, t.date].filter(Boolean).join(' · '))} · ${t.ex.length} ${plural(t.ex.length, 'отрывок', 'отрывка', 'отрывков')}${t.hasReference ? '' : ' · без эталона'}</span></div>
         ${dots(t.excerpts)}</button>`).join('')}</div>
       ${favs.length || phrases.length ? `<h2 class="sec-title"><img class="sticker xs" src="${IMG('heart')}" alt=""> Избранное</h2>
-        <div class="card fav-card">${favs.map(id => { const e = EBY.get(id); return `<button class="fav-row" data-nav="excerpt" data-a="${id}"><b>${esc(TBY.get(e.textId).title)}</b><span class="muted small">отрывок ${e.order || 'заголовок'}: ${esc(e.original.slice(0, 90))}…</span></button>`; }).join('')}
+        <div class="card fav-card">${favs.map(id => { const e = EBY.get(id); return `<button class="fav-row" data-nav="excerpt" data-a="${id}"><b>${esc(TBY.get(e.textId).title)}</b><span class="muted small">отрывок ${e.order}: ${esc(e.original.slice(0, 90))}…</span></button>`; }).join('')}
           ${phrases.map(f => `<div class="phrase"><span>«${esc(f.text)}»</span><button class="link" data-nav="excerpt" data-a="${f.id}">к отрывку</button><button class="icon-btn sm" data-unphrase="${esc(f.at)}" title="Убрать">✕</button></div>`).join('')}</div>` : ''}
     </section>`;
   }
@@ -383,10 +374,10 @@
         <h1 class="t-title">${esc(t.title)}</h1>${t.titleTranslation ? `<p class="muted t-tr">${esc(t.titleTranslation)}</p>` : ''}
         ${!t.hasReference ? '<p class="note">Для этого текста нет разбора с эталонным переводом: сверка покажет только лексику, оценку ставишь сама.</p>' : ''}
         <div class="btn-row"><button class="btn btn-soft" data-act="full">${fullText ? 'Список отрывков' : 'Весь текст'}</button></div></div>
-      ${fullText ? `<div class="card full"><div class="cols"><div><h3>Оригинал</h3><div class="srcText" lang="${t.exam === 'en-ru' ? 'en' : 'ru'}"><p class="ttl">${esc(t.title)}</p>${t.paragraphs.map(p => `<p class="${p.h ? 'h' : ''}">${esc(p.o)}</p>`).join('')}</div></div>
+      ${fullText ? `<div class="card full"><div class="cols"><div><h3>Оригинал</h3><div class="srcText" lang="${t.exam === 'en-ru' ? 'en' : 'ru'}"><p class="ttl">${esc(t.title)}</p>${t.paragraphs.map(p => `<p class="${p.h ? 'h' : ''}">${p.s.map(sp => highlight(sp, t.id)).join(' ')}</p>`).join('')}</div></div>
           <div><h3>Эталон</h3><div class="srcText" lang="${EXAMS[t.exam].to}">${t.hasReference ? `<p class="ttl">${esc(t.titleTranslation || '')}</p>${t.paragraphs.map(p => `<p class="${p.h ? 'h' : ''}">${esc(p.r)}</p>`).join('')}` : '<p class="muted">Эталона нет.</p>'}</div></div></div></div>`
         : `<div class="ex-list">${t.ex.map(e => { const s = xs(e.id); return `<button class="card ex-row" data-nav="excerpt" data-a="${e.id}">
-          <i class="dot ${s.r || ''}"></i><div><b>${e.isTitle ? 'Заголовок' : `Отрывок ${e.order}`}</b> <span class="muted small">${e.wordCount} ${plural(e.wordCount, 'слово', 'слова', 'слов')}${s.r ? ' · ' + RATE[s.r].toLowerCase() : ''}${st.fav.ex.includes(e.id) ? ' · ♥' : ''}</span>
+          <i class="dot ${s.r || ''}"></i><div><b>Отрывок ${e.order}</b> <span class="muted small">${e.wordCount} ${plural(e.wordCount, 'слово', 'слова', 'слов')}${s.r ? ' · ' + RATE[s.r].toLowerCase() : ''}${st.fav.ex.includes(e.id) ? ' · ♥' : ''}</span>
           <p class="ex-prev">${esc(e.original.split(/\s+/).slice(0, 22).join(' '))}${e.wordCount > 22 ? '…' : ''}</p></div></button>`; }).join('')}</div>`}
     </section>`;
   }
@@ -394,29 +385,21 @@
   /* ================= экран отрывка ================= */
   let XV = null;
   const newXV = id => ({ id, checked: false, hi: null, oral: null, timer: null });
-  const vocabFor = e => (TBY.get(e.textId).vocabulary || []);
-  function highlight(text, vocab) {
-    if (!vocab.length) return esc(text);
-    const terms = vocab.map((v, i) => ({ i, t: v.term.replace(/\s*\(.*?\)\s*/g, ' ').trim() })).filter(x => x.t.length > 2).sort((a, b) => b.t.length - a.t.length);
-    const marks = [];
-    const low = text.toLowerCase();
-    terms.forEach(x => {
-      const k = x.t.toLowerCase(); let from = 0, pos;
-      while ((pos = low.indexOf(k, from)) >= 0) { const end = pos + k.length; if (!marks.some(m => pos < m.end && end > m.start)) marks.push({ start: pos, end, i: x.i }); from = end; }
-    });
-    marks.sort((a, b) => a.start - b.start);
+  // слова из аттестации: места найдены при сборке (sp.v = [[начало, конец, номер слова]])
+  function highlight(sp, tid) {
+    const text = sp.o;
+    if (!sp.v || !sp.v.length) return esc(text);
     let out = '', last = 0;
-    marks.forEach(m => { out += esc(text.slice(last, m.start)) + `<span class="vh" data-v="${m.i}" tabindex="0">${esc(text.slice(m.start, m.end))}</span>`; last = m.end; });
+    sp.v.forEach(([a, b, i]) => { if (a < last) return; out += esc(text.slice(last, a)) + `<span class="vh" data-t="${tid}" data-v="${i}" tabindex="0">${esc(text.slice(a, b))}</span>`; last = b; });
     return out + esc(text.slice(last));
   }
   function origHTML(e, clickable) {
-    const voc = vocabFor(e);
     let si = 0;
-    return e.paras.map(p => `<p class="${p.h ? 'h' : ''}">${p.s.map(sp => { const i = si++; return `<span class="sent ${clickable ? 'click' : ''} ${XV.hi === i ? 'hi' : ''}" data-si="${i}">${highlight(sp.o, voc)}</span>`; }).join(' ')}</p>`).join('');
+    return e.paras.map(p => `<p class="${p.p < 0 ? 'ttl' : p.h ? 'h' : ''}">${p.s.map(sp => { const i = si++; return `<span class="sent ${clickable ? 'click' : ''} ${XV.hi === i ? 'hi' : ''}" data-si="${i}">${highlight(sp, e.textId)}</span>`; }).join(' ')}</p>`).join('');
   }
   function refHTML(e) {
     let si = 0;
-    return e.paras.map(p => `<p class="${p.h ? 'h' : ''}">${p.s.map(sp => { const i = si++; return `<span class="sent ${XV.hi === i ? 'hi' : ''}" data-ri="${i}">${esc(sp.r || '')}</span>`; }).join(' ')}</p>`).join('');
+    return e.paras.map(p => `<p class="${p.p < 0 ? 'ttl' : p.h ? 'h' : ''}">${p.s.map(sp => { const i = si++; return `<span class="sent ${XV.hi === i ? 'hi' : ''}" data-ri="${i}">${esc(sp.r || '')}</span>`; }).join(' ')}</p>`).join('');
   }
   function sessionBar() {
     if (!SS || SS.done || R.v !== 'excerpt' || SS.queue[SS.pos]?.id !== XV.id) return '';
@@ -429,7 +412,7 @@
     const to = E.to;
     const att = st.attempts[e.id] || [];
     const isFav = st.fav.ex.includes(e.id);
-    const voc = vocabFor(e);
+    const voc = t.vocabulary || [];
     const timer = XV.timer ? `<div class="exam-timer ${XV.timer.left < 60 ? 'warn' : ''}"><img src="${IMG('8ball')}" alt=""> Как на экзамене · <b id="tLeft">${fmtSec(XV.timer.left)}</b></div>` : '';
     let work;
     if (mode === 'oral') work = oralHTML(e);
@@ -439,9 +422,9 @@
     const compare = XV.checked ? `<div class="card compare">
         <div class="cols">
           <div><h3>${mode === 'oral' ? 'Моя запись' : 'Мой перевод'}</h3>${mode === 'oral' ? recList(e.id) : `<div class="mine fav-zone" lang="${to}">${esc(st.drafts[e.id] || '').replace(/\n/g, '<br>') || '<span class="muted">пусто</span>'}</div>`}</div>
-          <div><h3>Эталон</h3>${e.reference ? `<div class="ref fav-zone" lang="${to}">${refHTML(e)}</div><p class="muted small">Нажми на предложение оригинала: подсвечу его перевод.</p>` : `<p class="muted">Эталона для этого текста нет.</p>${voc.length ? '' : '<p class="muted small">Лексики к тексту тоже нет: оцени перевод сама.</p>'}`}</div>
+          <div><h3>Эталон</h3>${e.reference ? `<div class="ref fav-zone" lang="${to}">${refHTML(e)}</div><p class="muted small">Нажми на предложение оригинала: подсвечу его перевод.</p>` : `<p class="muted">Эталона для этого текста нет.</p>`}</div>
         </div>
-        ${voc.length ? `<details class="voc" ${e.reference ? '' : 'open'}><summary>Лексика текста (${voc.length})</summary><ul>${voc.map(v => `<li><b>${esc(v.term)}</b> — ${esc(v.translation)}${v.note ? `<span class="muted small"> · ${esc(v.note)}</span>` : ''}</li>`).join('')}</ul></details>` : ''}
+        ${voc.length ? `<details class="voc" ${e.reference ? '' : 'open'}><summary>Слова из аттестации (${voc.length})</summary><ul>${voc.map(v => `<li><b>${esc(v.term)}</b> — ${esc(v.translation)}${v.note ? `<span class="muted small"> · ${esc(v.note)}</span>` : ''}</li>`).join('')}</ul></details>` : ''}
         <div class="rate-row">${['good', 'part', 'bad'].map((r, i) => `<button class="btn rate ${r}" data-rate="${r}"><span>${RATE[r]}</span><small><kbd>${i + 1}</kbd>${esc(scheduleText(e.id, r))}</small></button>`).join('')}</div>
       </div>` : '';
     return `<section class="excerpt-page ${E.cls}">
@@ -451,7 +434,7 @@
       </div>
       ${sessionBar()}${timer}
       <div class="card orig-card">
-        <div class="muted small">${esc(t.title)} · ${e.isTitle ? 'заголовок' : `отрывок ${e.order} из ${t.ex.length - 1}`} · ${e.wordCount} ${plural(e.wordCount, 'слово', 'слова', 'слов')}${s.r ? ` · последняя оценка: <span class="rt ${s.r}">${RATE[s.r].toLowerCase()}</span>` : ''}</div>
+        <div class="muted small">${esc(t.title)} · отрывок ${e.order} из ${t.ex.length} · ${e.wordCount} ${plural(e.wordCount, 'слово', 'слова', 'слов')}${s.r ? ` · последняя оценка: <span class="rt ${s.r}">${RATE[s.r].toLowerCase()}</span>` : ''}</div>
         <div class="orig fav-zone" lang="${e.exam === 'en-ru' ? 'en' : 'ru'}">${origHTML(e, XV.checked && !!e.reference)}</div>
       </div>
       ${XV.checked ? '' : `<div class="card work-card">${work}</div>`}
@@ -630,7 +613,7 @@
     const ball = $('.ball'); if (!ball || ball.classList.contains('shaking')) return;
     ball.classList.add('shaking');
     setTimeout(() => {
-      const all = examExcerpts(ex).filter(e => !e.isTitle);
+      const all = examExcerpts(ex);
       const fresh = all.filter(e => !passed(e.id));
       const pool = fresh.length ? fresh : all.slice().sort((a, b) => (xs(a.id).lastAt || '').localeCompare(xs(b.id).lastAt || '')).slice(0, Math.max(5, Math.ceil(all.length / 4)));
       const e = pick(pool);
@@ -643,51 +626,7 @@
   }
 
   /* ================= лексика ================= */
-  let LX = null;
-  const newLX = dir => ({ dir, text: '', hard: false, queue: null, pos: 0, flipped: false, right: 0, wrong: 0 });
-  const lexState = (dir, key) => st.lex[dir][key] || {};
-  const lexLearned = (dir, key) => lexState(dir, key).last === 'k';
-  function lexPool() {
-    return LEX.filter(x => (!LX.text || x.textId === LX.text) && (!LX.hard || (lexState(LX.dir, x.key).wrong || 0) > 0));
-  }
-  function lexHTML() {
-    const dir = LX.dir, E = EXAMS[dir];
-    const head = `${back('exam', dir, E.title)}<div class="card lex-head"><h1>Лексика · ${E.short}</h1>
-      <p class="muted">${dir === 'en-ru' ? 'Показываю английский, вспоминаешь русский.' : 'Показываю русский, вспоминаешь английский.'} Термины из текстов обоих экзаменов.</p>`;
-    if (!LEX.length) return `<section class="lex-page ${E.cls}">${head}<div class="empty"><img class="sticker sm" src="${IMG('cat')}" alt=""><p>Лексики пока нет: она берётся из списков Vocabulary в файлах-разборах. Когда разборы добавятся, карточки появятся здесь.</p></div></div></section>`;
-    const learned = LEX.filter(x => lexLearned(dir, x.key)).length;
-    const textsWith = TEXTS.filter(t => (t.vocabulary || []).length);
-    if (!LX.queue || LX.pos >= LX.queue.length) {
-      const pool = lexPool();
-      return `<section class="lex-page ${E.cls}">${head}
-        <div class="ec-line"><span>Выучено</span><b>${learned} / ${LEX.length}</b></div><div class="bar"><i style="width:${Math.round(learned / LEX.length * 100)}%"></i></div>
-        <div class="set-row"><select class="select" data-lextext><option value="">Все тексты</option>${textsWith.map(t => `<option value="${t.id}" ${LX.text === t.id ? 'selected' : ''}>${esc(t.title.slice(0, 70))}</option>`).join('')}</select>
-          <button class="chip ${LX.hard ? 'on' : ''}" data-act="lex-hard">Только трудные</button></div>
-        ${LX.queue ? `<p class="done-line">Готово: «знаю» ${LX.right}, «не знаю» ${LX.wrong}.</p>` : ''}
-        <button class="btn btn-primary btn-big" data-act="lex-start" ${pool.length ? '' : 'disabled'}>${pool.length ? `Начать: ${Math.min(20, pool.length)} ${plural(Math.min(20, pool.length), 'карточка', 'карточки', 'карточек')}` : 'Нет карточек'}</button></div></section>`;
-    }
-    const it = LX.queue[LX.pos], x = LEX.find(l => l.key === it.key);
-    const front = dir === 'en-ru' ? x.en : x.ru, backT = dir === 'en-ru' ? x.ru : x.en;
-    return `<section class="lex-page ${E.cls}">${back('exam', dir, E.title)}
-      <div class="sess-bar"><span>${LX.pos + 1} / ${LX.queue.length}</span><div class="bar thin"><i style="width:${Math.round(LX.pos / LX.queue.length * 100)}%"></i></div><button class="link" data-act="lex-stop">закончить</button></div>
-      <div class="flip ${LX.flipped ? 'is-flipped' : ''}" data-act="lex-flip"><div class="flip-inner">
-        <div class="face front card"><span class="tag">${dir === 'en-ru' ? 'EN' : 'RU'}</span><div class="lex-word" lang="${dir === 'en-ru' ? 'en' : 'ru'}">${esc(front)}</div><p class="muted small">${esc(TBY.get(x.textId).title.slice(0, 80))}</p><p class="tap">нажми или пробел</p></div>
-        <div class="face back card"><div class="lex-word sm" lang="${dir === 'en-ru' ? 'en' : 'ru'}">${esc(front)}</div><div class="lex-word ans" lang="${E.to}">${esc(backT)}</div>${x.note ? `<p class="muted">${esc(x.note)}</p>` : ''}</div>
-      </div></div>
-      <div class="rate-row two">${LX.flipped ? `<button class="btn rate good" data-act="lex-yes"><span>Знаю</span><small><kbd>1</kbd></small></button><button class="btn rate bad" data-act="lex-no"><span>Не знаю</span><small><kbd>2</kbd> вернётся через 2–3 карточки</small></button>` : '<button class="btn btn-primary btn-big" data-act="lex-flip">Показать перевод <small>Пробел</small></button>'}</div>
-    </section>`;
-  }
-  function lexStart() { const pool = shuffle(lexPool().slice()).slice(0, 20); LX.queue = pool.map(x => ({ key: x.key })); LX.pos = 0; LX.flipped = false; LX.right = 0; LX.wrong = 0; render(); }
-  function lexAnswer(known) {
-    if (!LX.queue || !LX.flipped) return;
-    const it = LX.queue[LX.pos];
-    const s = st.lex[LX.dir][it.key] || (st.lex[LX.dir][it.key] = { right: 0, wrong: 0 });
-    if (known) { s.right++; LX.right++; } else { s.wrong++; LX.wrong++; LX.queue.splice(Math.min(LX.queue.length, LX.pos + 1 + rand(2, 3)), 0, { key: it.key }); }
-    s.last = known ? 'k' : 'u';
-    day(today()).acts++;
-    save(); checkStickers();
-    LX.pos++; LX.flipped = false; render();
-  }
+
 
   /* ================= альбом наклеек ================= */
   const STICKERS = [
@@ -700,8 +639,6 @@
     { id: '8ball', img: '8ball', title: 'Шар судьбы', hint: '5 раз «Как на экзамене»' },
     { id: 'lily', img: 'lily', title: 'Лилия', hint: 'Пройдены все отрывки EN → RU' },
     { id: 'orchid', img: 'orchid', title: 'Орхидея', hint: 'Пройдены все отрывки RU → EN' },
-    { id: 'big-ben', img: 'big-ben', title: 'Биг-Бен', hint: 'Вся лексика EN → RU выучена' },
-    { id: 'cat', img: 'cat', title: 'Котик', hint: 'Вся лексика RU → EN выучена' },
     { id: 'winner', img: 'winner', title: 'The winner takes it all', hint: 'Оба экзамена полностью готовы', big: true }
   ];
   function normsInRow() {
@@ -716,7 +653,6 @@
     const got = [];
     const give = (id, cond) => { if (cond && !st.stickers[id]) { st.stickers[id] = new Date().toISOString(); st.stickersNew[id] = true; got.push(id); } };
     const allPassed = ex => examExcerpts(ex).length > 0 && examExcerpts(ex).every(e => passed(e.id));
-    const lexDone = dir => LEX.length > 0 && LEX.every(x => lexLearned(dir, x.key));
     give('star', Object.values(st.days).some(D => D.complete));
     give('star-glitter', normsInRow() >= 3);
     give('evil-eye', streak() >= 5);
@@ -726,9 +662,7 @@
     give('8ball', st.counts.examMode >= 5);
     give('lily', allPassed('en-ru'));
     give('orchid', allPassed('ru-en'));
-    give('big-ben', lexDone('en-ru'));
-    give('cat', lexDone('ru-en'));
-    give('winner', allPassed('en-ru') && allPassed('ru-en') && !EXCERPTS.some(e => xs(e.id).r === 'bad') && (!LEX.length || (lexDone('en-ru') && lexDone('ru-en'))));
+    give('winner', allPassed('en-ru') && allPassed('ru-en') && !EXCERPTS.some(e => xs(e.id).r === 'bad'));
     if (got.length) { save(); got.forEach((id, i) => setTimeout(() => stickerToast(STICKERS.find(s => s.id === id)), 600 + i * 900)); }
   }
   function albumHTML() {
@@ -738,7 +672,7 @@
     const small = STICKERS.filter(s => !s.big), win = STICKERS.find(s => s.big);
     return `<section class="album-page">${back('home', '', 'Главная')}
       <div class="album card"><h1>Мой альбом</h1><p class="muted">Наклеек: ${n} из ${STICKERS.length}</p>
-        <div class="album-grid">${small.slice(0, 4).map(cell).join('')}${small.slice(4, 6).map(cell).join('')}${cell(win)}${small.slice(6, 8).map(cell).join('')}${small.slice(8).map(cell).join('')}</div></div></section>`;
+        <div class="album-grid">${small.slice(0, 3).map(cell).join('')}${cell(win)}${small.slice(3).map(cell).join('')}</div></div></section>`;
   }
   function playStickers() {
     const fresh = Object.keys(st.stickersNew || {});
@@ -778,7 +712,7 @@
   const tip = () => $('#tooltip');
   function hideTip() { tip().classList.add('hidden'); }
   function showTip(el) {
-    const e = EBY.get(XV.id), v = vocabFor(e)[+el.dataset.v];
+    const tx = TBY.get(el.dataset.t), v = tx && (tx.vocabulary || [])[+el.dataset.v];
     if (!v) return;
     const t = tip();
     t.innerHTML = `<b>${esc(v.term)}</b><span>${esc(v.translation)}</span>${v.note ? `<em>${esc(v.note)}</em>` : ''}`;
@@ -894,7 +828,6 @@
   document.addEventListener('change', e => {
     const s = e.target.closest('[data-setting]');
     if (s) { st.settings[s.dataset.setting] = +s.value; save(); return; }
-    if (e.target.matches('[data-lextext]')) { LX.text = e.target.value; render(); }
   });
   document.addEventListener('click', e => {
     const t = e.target;
@@ -921,12 +854,6 @@
     else if (act === 'oral-answer') oralAnswer();
     else if (act === 'oral-stop') oralStop();
     else if (act === 'shake') shake(R.a);
-    else if (act === 'lex-start') lexStart();
-    else if (act === 'lex-hard') { LX.hard = !LX.hard; render(); }
-    else if (act === 'lex-flip') { if (LX.flipped && t.closest('.flip')) return; LX.flipped = !LX.flipped; $('.flip')?.classList.toggle('is-flipped', LX.flipped); render(); }
-    else if (act === 'lex-yes') lexAnswer(true);
-    else if (act === 'lex-no') lexAnswer(false);
-    else if (act === 'lex-stop') { LX.queue = null; render(); }
     else if (act === 'share') shareLink();
     else if (act === 'copy-link') copyText(shareLink.url).then(ok => toast(ok ? 'Скопировано' : 'Не удалось скопировать'));
     else if (act === 'native-share') navigator.share({ title: 'Перевод: мой прогресс', url: shareLink.url }).catch(() => {});
@@ -934,7 +861,7 @@
     else if (act === 'import') importFile();
     else if (act === 'import-yes') doImport();
     else if (act === 'reset') openModal(`<h2>Сбросить прогресс?</h2><p class="muted">Оценки, переводы, выходные и наклейки вернутся к началу. Это нельзя отменить. Можно сначала сделать «Экспорт».</p><div class="btn-row center"><button class="btn rate bad" data-act="reset-yes">Да, сбросить</button><button class="btn btn-soft" data-close>Отмена</button></div>`);
-    else if (act === 'reset-yes') { st = fresh(); save(); SS = null; XV = null; LX = null; closeModal(); nav('home'); toast('Прогресс сброшен'); }
+    else if (act === 'reset-yes') { st = fresh(); save(); SS = null; XV = null; closeModal(); nav('home'); toast('Прогресс сброшен'); }
   });
   document.addEventListener('keydown', e => {
     const k = e.key;
@@ -948,11 +875,6 @@
       else if (k === 'Escape') nav('text', EBY.get(XV.id).textId);
       return;
     }
-    if (R.v === 'lex' && LX && LX.queue && LX.pos < LX.queue.length) {
-      if (k === ' ') { e.preventDefault(); LX.flipped = !LX.flipped; render(); }
-      else if (k === '1') lexAnswer(true); else if (k === '2') lexAnswer(false);
-      return;
-    }
     if (R.v === 'eight' && k === 'Enter') { e.preventDefault(); shake(R.a); return; }
     if ((R.v === 'home' || R.v === 'exam') && k === 'Enter' && !e.target.closest('button, a, [tabindex]')) { e.preventDefault(); startSession(R.v === 'exam' ? R.a : null); }
     if (k === 'Escape' && R.v !== 'home') history.back();
@@ -962,7 +884,7 @@
   window.addEventListener('beforeunload', () => { const ta = $('#myText'); if (ta && XV) { st.drafts[XV.id] = ta.value; save(); } });
 
   // для автотестов
-  window.__pv = { get st() { return st; }, get SS() { return SS; }, get XV() { return XV; }, plan, projection, quotas, dueIds, nextDue, startSession, rate, check, pack, unpack, nav, render, checkStickers, EXCERPTS, TEXTS, LEX, streak };
+  window.__pv = { get st() { return st; }, get SS() { return SS; }, get XV() { return XV; }, plan, projection, quotas, dueIds, nextDue, startSession, rate, check, pack, unpack, nav, render, checkStickers, EXCERPTS, TEXTS, streak };
 
   (async () => {
     if (!(await checkHashImport())) { if (!location.hash) history.replaceState(null, '', location.pathname + location.search + '#/home'); route(); }
