@@ -16,12 +16,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#/home"><img src="img/decor/star-glitter.webp" alt=""><span>Перевод<em>· экзамены</em></span></a>
     <nav class="top-nav">
+      <a class="nav-link" href="#/hard"><span class="nl-ico">✎</span><span>Сложные места</span></a>
       <a class="nav-link" href="#/album"><img src="img/decor/heart.webp" alt=""><span>Мой альбом</span></a>
       <button class="nav-link" data-act="menu" title="Перенос, экспорт, сброс"><span class="dots3">⋯</span><span>Прогресс</span></button>
     </nav>
@@ -29,6 +30,7 @@
   <main id="app" class="container"></main>
   <footer class="keys-hint" id="keysHint"></footer>
 
+  <button id="selPop" class="sel-pop hidden" type="button">✎ Сложное место</button>
   <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-back" data-close></div>
     <div class="modal-box" id="modalBox"></div>
@@ -36,7 +38,8 @@
   <div id="tooltip" class="tooltip hidden"></div>
   <div id="toasts" class="toasts"></div>
 
-  <script src="data/texts.js"></script>
-  <script src="js/app.js"></script>
+  <script src="data/texts.js?v=2"></script>
+  <script src="data/refs.js?v=2"></script>
+  <script src="js/app.js?v=3"></script>
 </body>
 </html>
