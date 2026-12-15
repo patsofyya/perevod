@@ -31,7 +31,7 @@
   };
   const EXAM_IDS = ['en-ru', 'ru-en'];
   const CAL_START = '2026-12-08', CAL_END = '2026-12-22';
-  const DEFAULT_OFF = ['2026-12-08', '2026-12-10', '2026-12-19'];
+  const DEFAULT_OFF = ['2026-12-08', '2026-12-10'];
   const EXAM_DAYS = [EXAMS['en-ru'].date, EXAMS['ru-en'].date];
   const isExamDay = d => EXAM_DAYS.includes(d);
   const priorityExam = (d = today()) => d <= EXAMS['en-ru'].date ? 'en-ru' : 'ru-en';
@@ -76,6 +76,8 @@
     return fresh();
   }
   function migrateHard(s) {
+    // 19 декабря больше не выходной (учим и английский, и МО)
+    if (!s.mig19) { s.off = s.off.filter(x => x !== '2026-12-19'); s.mig19 = true; }
     if (!Array.isArray(s.hard)) s.hard = [];
     if (!s.notes) s.notes = {};
     if (s.fav && Array.isArray(s.fav.phrases) && s.fav.phrases.length) { s.fav.phrases.forEach(f => s.hard.push({ at: f.at, id: f.id, text: f.text, note: '' })); s.fav.phrases = []; }
