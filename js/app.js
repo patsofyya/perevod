@@ -1,4 +1,4 @@
-/* Перевод: подготовка к двум экзаменам. Чистый JS, без сборки. */
+/* Перевод: подготовка к экзамену RU → EN. Чистый JS, без сборки. */
 (() => {
   'use strict';
 
@@ -26,15 +26,14 @@
 
   /* ================= экзамены и календарь ================= */
   const EXAMS = {
-    'en-ru': { id: 'en-ru', date: '2026-12-15', eve: '2026-12-14', title: 'Английский → русский', short: 'EN → RU', to: 'ru', cls: 'ex-en' },
     'ru-en': { id: 'ru-en', date: '2026-12-22', eve: '2026-12-21', title: 'Русский → английский', short: 'RU → EN', to: 'en', cls: 'ex-ru' }
   };
-  const EXAM_IDS = ['en-ru', 'ru-en'];
+  const EXAM_IDS = ['ru-en'];
   const CAL_START = '2026-12-08', CAL_END = '2026-12-22';
   const DEFAULT_OFF = ['2026-12-08', '2026-12-10'];
-  const EXAM_DAYS = [EXAMS['en-ru'].date, EXAMS['ru-en'].date];
+  const EXAM_DAYS = [EXAMS['ru-en'].date];
   const isExamDay = d => EXAM_DAYS.includes(d);
-  const priorityExam = (d = today()) => d <= EXAMS['en-ru'].date ? 'en-ru' : 'ru-en';
+  const priorityExam = () => 'ru-en';
 
   /* ================= данные ================= */
   const TEXTS = window.TEXTS || [];
@@ -103,12 +102,6 @@
   // сколько новых в день при заданном остатке
   function quotas(d, remEn, remRu) {
     if (!isStudy(d) || isExamDay(d) || d > CAL_END) return { en: 0, ru: 0 };
-    if (d < EXAMS['en-ru'].date) {
-      const n = newDays(d, EXAMS['en-ru'].eve).length || 1;
-      const en = Math.ceil(remEn / n);
-      const ru = remRu ? Math.min(remRu, Math.max(1, Math.round(en / 4))) : 0;
-      return { en, ru };
-    }
     const n = newDays(d, EXAMS['ru-en'].eve).length || 1;
     return { en: 0, ru: Math.ceil(remRu / n) };
   }
@@ -260,7 +253,7 @@
   /* ================= главная ================= */
   function mascotText(p) {
     const t = today(), pe = priorityExam(t), dl = daysLeft(pe);
-    if (t > CAL_END) return 'Оба экзамена позади. Горжусь тобой!';
+    if (t > CAL_END) return 'Экзамен позади. Горжусь тобой!';
     if (isExamDay(t)) return 'Сегодня экзамен. Ты готова! Только короткое повторение.';
     if (p.off) return 'Сегодня отдыхаем. Можно включить пластинку и ничего не учить.';
     if (p.complete) return 'Норма на сегодня выполнена! Можно отдыхать.';
@@ -279,7 +272,7 @@
       <div class="bar"><i style="width:${pr.pct}%"></i></div>
       <div class="ec-line small"><span>Норма сегодня</span><b>${b.total ? `${b.done} / ${b.total}` : 'нет'}</b></div>
       ${prio && !p.off ? `<div class="plan-box"><div class="plan-t">План на сегодня</div>
-        <ul>${p.qEn ? `<li>новых EN → RU: <b>${Math.min(p.newEn, p.qEn)} / ${p.qEn}</b></li>` : ''}${p.qRu ? `<li>новых RU → EN: <b>${Math.min(p.newRu, p.qRu)} / ${p.qRu}</b></li>` : ''}${p.rev.length ? `<li>повторений: <b>${p.revDone} / ${p.rev.length}</b></li>` : ''}${!p.total ? '<li>сегодня ничего не нужно</li>' : ''}</ul>
+        <ul>${p.qRu ? `<li>новых отрывков: <b>${Math.min(p.newRu, p.qRu)} / ${p.qRu}</b></li>` : ''}${p.rev.length ? `<li>повторений: <b>${p.revDone} / ${p.rev.length}</b></li>` : ''}${!p.total ? '<li>сегодня ничего не нужно</li>' : ''}</ul>
         ${p.total ? `<div class="bar thin"><i style="width:${Math.round(p.done / p.total * 100)}%"></i></div>` : ''}
         ${today() === E.eve ? '<p class="small">Накануне экзамена: повторяем все «плохие» и «частичные».</p>' : ''}${isExamDay(today()) ? '<p class="small">День экзамена: только короткое повторение утром.</p>' : ''}</div>`
       : prio && p.off ? '<div class="plan-box off"><img src="' + IMG('vinyl') + '" alt=""> Сегодня выходной: норма 0</div>' : ''}
@@ -293,7 +286,7 @@
       const D = st.days[d]; const dt = parseD(d);
       let cls = 'cday', icon = '', label = '';
       if (d === t) cls += ' today';
-      if (isExamDay(d)) { cls += ' exam'; icon = `<img src="${IMG('heart')}" alt="">`; label = d === EXAMS['en-ru'].date ? 'EN → RU' : 'RU → EN'; }
+      if (isExamDay(d)) { cls += ' exam'; icon = `<img src="${IMG('heart')}" alt="">`; label = 'экзамен'; }
       else if (isOff(d)) { cls += ' off'; icon = `<img src="${IMG('vinyl')}" alt="">`; label = 'отдыхаю'; }
       else if (D && D.complete) { cls += ' done'; icon = `<img src="${IMG('star')}" alt="">`; label = 'готово'; }
       else { icon = `<span class="cnum">${d === t ? plan(t).total : '≈' + (proj[d] || 0)}</span>`; label = d === t ? 'сегодня' : 'новых'; }
@@ -329,8 +322,8 @@
     return `<section class="home">
       <div class="deco d1"><img src="${IMG('lily')}" alt=""></div><div class="deco d2"><img src="${IMG('star-glitter')}" alt=""></div>
       <div class="deco d3"><img src="${IMG('orchid')}" alt=""></div><div class="deco d4"><img src="${IMG('heart')}" alt=""></div>
-      <div class="hello"><div class="muted">${WD[parseD(today()).getDay()]}, ${human(today())}</div><h1>Готовимся к <em>двум</em> экзаменам</h1></div>
-      <div class="exam-cards">${examCard('en-ru', p)}${examCard('ru-en', p)}</div>
+      <div class="hello"><div class="muted">${WD[parseD(today()).getDay()]}, ${human(today())}</div><h1>Готовимся к экзамену <em>RU → EN</em></h1></div>
+      <div class="exam-cards one">${examCard('ru-en', p)}</div>
       <div class="start-row">
         <button class="btn btn-primary btn-start shine" data-act="start">${startLabel}<small>${p.left && !p.off ? `осталось ${p.left} ${plural(p.left, 'отрывок', 'отрывка', 'отрывков')} · сначала повторения` : 'Enter'}</small></button>
         <div class="cat-peek" aria-hidden="true"><div class="bubble">${esc(mascotText(p))}</div><img src="${IMG('cat')}" alt=""></div>
@@ -648,7 +641,6 @@
     }
     return `<section class="hard-page">${back('home', '', 'Главная')}
       <div class="page-head"><h1>Сложные места</h1>${list.length ? `<button class="btn btn-primary" data-act="hard-go">Повторить ${list.length > 20 ? 20 : list.length}</button>` : ''}</div>
-      <div class="seg">${[['all', 'Все'], ['en-ru', 'EN → RU'], ['ru-en', 'RU → EN']].map(([k, l]) => `<button class="seg-btn ${HV.ex === k ? 'on' : ''}" data-hex="${k}">${l}</button>`).join('')}</div>
       ${list.length ? `<div class="card hard-all">${list.map(h => { const e = EBY.get(h.id); return `<div class="ha-row"><div><mark class="hard">${esc(h.text)}</mark>${h.note ? `<p class="hn">${esc(h.note)}</p>` : ''}<span class="muted small">${esc(TBY.get(e.textId).title)} · отрывок ${e.order}</span></div>
           <div class="ha-acts"><button class="link" data-nav="excerpt" data-a="${h.id}">к отрывку</button><button class="link" data-hard-edit="${esc(h.at)}" data-hid="${h.id}">изменить</button><button class="icon-btn sm" data-hard-del="${esc(h.at)}" title="Убрать">✕</button></div></div>`; }).join('')}</div>`
         : `<div class="card empty-hard"><p>Пока пусто.</p><p class="muted">В любом отрывке выдели слово или фразу, которые даются трудно, и нажми «Сложное место». Можно дописать свой вариант перевода. Здесь они соберутся в список и в карточки для повторения.</p></div>`}
@@ -673,12 +665,11 @@
     const fresh = ex => examExcerpts(ex).filter(e => !passed(e.id));
     let news = [];
     const needEn = Math.max(0, p.qEn - p.newEn), needRu = Math.max(0, p.qRu - p.newRu);
-    if (!exFilter || exFilter === 'en-ru') news.push(...fresh('en-ru').slice(0, needEn));
     if (!exFilter || exFilter === 'ru-en') news.push(...fresh('ru-en').slice(0, needRu));
     news = news.map(e => e.id);
     if (!rev.length && !news.length) {
       // сверх плана: ещё 5 новых или старые «плохие»
-      const ex = exFilter || (t > EXAMS['en-ru'].date ? 'ru-en' : pe);
+      const ex = exFilter || pe;
       news = fresh(ex).slice(0, 5).map(e => e.id);
       if (!news.length) rev = badPart(ex).map(e => e.id).slice(0, 5);
       if (!news.length && !rev.length) { toast('Все отрывки пройдены и нечего повторять. Попробуй «Как на экзамене»!'); return; }
@@ -742,9 +733,8 @@
     { id: 'vinyl', img: 'vinyl', title: 'Пластинка', hint: '10 устных переводов' },
     { id: 'headphones', img: 'headphones', title: 'В наушниках', hint: '25 устных переводов' },
     { id: '8ball', img: '8ball', title: 'Шар судьбы', hint: '5 раз «Как на экзамене»' },
-    { id: 'lily', img: 'lily', title: 'Лилия', hint: 'Пройдены все отрывки EN → RU' },
     { id: 'orchid', img: 'orchid', title: 'Орхидея', hint: 'Пройдены все отрывки RU → EN' },
-    { id: 'winner', img: 'winner', title: 'The winner takes it all', hint: 'Оба экзамена полностью готовы', big: true }
+    { id: 'winner', img: 'winner', title: 'The winner takes it all', hint: 'Все отрывки пройдены, ни одного «плохо»', big: true }
   ];
   function normsInRow() {
     let best = 0, cur = 0;
@@ -765,9 +755,8 @@
     give('vinyl', st.counts.oral >= 10);
     give('headphones', st.counts.oral >= 25);
     give('8ball', st.counts.examMode >= 5);
-    give('lily', allPassed('en-ru'));
     give('orchid', allPassed('ru-en'));
-    give('winner', allPassed('en-ru') && allPassed('ru-en') && !EXCERPTS.some(e => xs(e.id).r === 'bad'));
+    give('winner', allPassed('ru-en') && !EXCERPTS.some(e => xs(e.id).r === 'bad'));
     if (got.length) { save(); got.forEach((id, i) => setTimeout(() => stickerToast(STICKERS.find(s => s.id === id)), 600 + i * 900)); }
   }
   function albumHTML() {

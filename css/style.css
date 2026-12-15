@@ -402,3 +402,4 @@ mark.hard.in { cursor: pointer; }
 .my-text.sm { min-height: 110px; font-size: 16px; }
 .ref-note { line-height: 1.4; }
 @media (max-width: 760px) { .nav-link .nl-ico + span { display: none; } }
+.exam-cards.one { grid-template-columns: 1fr; }

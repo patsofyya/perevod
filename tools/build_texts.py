@@ -342,7 +342,9 @@ def main():
                           'exam': t['exam'], 'collection': t['collection'], 'num': t['num'], 'hasReference': t['hasReference'],
                           'vocabulary': t['vocabulary'], 'excerpts': [e['id'] for e in exs]})
 
-    # порядок: сначала EN→RU, потом RU→EN, внутри по подборке и номеру
+    # на сайте остаётся только RU→EN (экзамен EN→RU прошёл 15 декабря)
+    out_texts = [t for t in out_texts if t['exam'] == 'ru-en']
+    excerpts = [e for e in excerpts if e['exam'] == 'ru-en']
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, 'w', encoding='utf-8') as f:
         f.write('// Сгенерировано tools/build_texts.py. Не править руками: правки пропадут при пересборке.\n')
